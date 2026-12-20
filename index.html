@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seattle Hide and Seek</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+ --bg:light-dark(#ffffff,#0f1419);--ink:light-dark(#14181f,#e8edf2);--soft:light-dark(#5b6470,#9aa6b2);
+ --line:light-dark(#dde2e7,#2a333d);--panel:light-dark(#f4f6f8,#161d24);--band:light-dark(#0b4a6f,#08344f);
+ --accent:#c8102e;--go:#1e7a3c;--you:#0a5cff;--card:light-dark(#ffffff,#1b232c)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Overpass,system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;border-radius:10px;min-height:44px;padding:8px 14px;background:var(--panel);font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--you);outline-offset:2px}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);color:#fff}
+button.go{background:var(--go);color:#fff}
+header{background:var(--band);color:#fff;padding:8px 16px;display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center}
+header h1{font-size:21px;line-height:1.1;margin:0;font-weight:800;letter-spacing:-.01em}
+header h1 small{font-weight:400;opacity:.85;font-size:15px;margin-left:6px}
+.stats{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin-left:auto;align-items:center}
+.stats b{font-size:17px;font-weight:800;margin-right:4px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:13px;width:100%}
+.chip{display:inline-flex;gap:5px;align-items:center;background:#ffffff1f;border-radius:999px;padding:1px 9px 1px 4px;white-space:nowrap}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block;border:1.5px solid #fff}
+.chip.me{background:#ffffff40;font-weight:700}
+main{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);height:calc(100vh - 78px);min-height:520px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);height:auto}#mapcol{height:62vh}}
+#mapcol{user-select:none;-webkit-user-select:none;position:relative;border-right:1px solid var(--line);background:#cfe3f3}
+#mapwrap{position:absolute;inset:0;overflow:auto;touch-action:pan-x pan-y;cursor:crosshair;overscroll-behavior:contain}
+#mapinner{position:relative;transform-origin:0 0}
+#mapimg{display:block;width:100%;height:auto;user-select:none;-webkit-user-drag:none}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lyr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;user-select:none;-webkit-user-drag:none}
+#lyrpanel{position:absolute;right:64px;top:10px;z-index:3;background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:0 2px 12px #0005;max-height:calc(100% - 20px);overflow:auto;width:min(290px,calc(100% - 84px));display:none}
+#lyrpanel.show{display:block}
+#lyrpanel label{display:flex;gap:8px;align-items:center;min-height:34px;font-size:15px;cursor:pointer}
+#lyrpanel input{width:20px;height:20px;flex:none}
+#lyrpanel .sw{flex:none;width:14px;height:14px;border-radius:3px}
+#lyrpanel h4{margin:2px 0 4px;font-size:15px}
+.qbtn.used{opacity:.5;background:var(--panel)}
+.qbtn .tag{margin-left:auto;flex:none;font-size:12px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+textarea{width:100%;min-height:220px;font:13px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px}
+.mk{position:absolute;transform:translate(-50%,-50%);pointer-events:none}
+.mk.you{width:22px;height:22px;border-radius:50%;background:var(--you);border:3px solid #fff;box-shadow:0 0 0 2px var(--you),0 2px 8px #0006}
+.mk.team{width:22px;height:22px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 6px #0007;color:#fff;font:800 11px/16px Overpass,system-ui,sans-serif;text-align:center}
+.mk.start{width:18px;height:18px;border:3px solid #14181f;background:#fff;border-radius:3px;transform:translate(-50%,-50%) rotate(45deg)}
+.mk.pend{width:26px;height:26px;border-radius:50%;border:3px dashed #111;background:#fff8}
+.mk.therm{width:16px;height:16px;background:#f08a00;border:2px solid #fff;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 1px #f08a00}
+.mk.hider{font-size:30px;line-height:1;color:var(--accent);text-shadow:0 0 3px #fff,0 0 6px #fff}
+.mk.q{width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--you)}
+.mapctl{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.mapctl button{width:44px;padding:0;font-size:22px;background:#fff;color:#14181f;box-shadow:0 1px 4px #0004}
+#movecard{position:absolute;left:10px;right:64px;bottom:10px;z-index:2;background:color-mix(in srgb,var(--card) 70%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border-radius:12px;padding:6px 10px;box-shadow:0 1px 6px #0004;display:none;font-size:15px}
+#movecard button{min-height:38px;padding:4px 12px}
+#mapouter{width:max-content;padding:0 70px 45vh 0}
+#topleft{position:absolute;left:10px;top:10px;z-index:3;display:flex;flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 84px);max-height:calc(100% - 20px);pointer-events:none}
+#topleft>*{pointer-events:auto}
+#hud{display:none;max-height:42vh;background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);border-radius:12px;padding:8px 10px;box-shadow:0 1px 6px #0004;font-size:13px;line-height:1.35;overflow:auto;max-width:340px;min-height:0}
+#hud.show{display:block}
+#hud table{font-size:13px}#hud td{padding:2px 4px;border:0}#hud td:first-child{color:var(--soft);white-space:nowrap}
+#scale{pointer-events:none;font:700 12px/1 Overpass,system-ui,sans-serif;color:#14181f;background:#ffffffd0;border-radius:6px;padding:4px 6px 5px}
+#scale .bar{height:6px;border:2px solid #14181f;border-top:0;margin-top:3px}
+#draw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+#mapwrap.drawing{cursor:crosshair;touch-action:none}
+#drawbar{display:none;flex-wrap:wrap;gap:4px;background:color-mix(in srgb,var(--card) 85%,transparent);border-radius:12px;padding:6px;box-shadow:0 1px 6px #0004}
+#drawbar.show{display:flex}
+#drawbar button{min-height:38px;padding:4px 10px;font-size:14px;background:var(--card);border:1px solid var(--line)}
+#drawbar button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#drawbar .col{width:30px;padding:0;border-radius:50%}
+.mk.rtp{width:24px;height:24px;border-radius:50%;border:3px solid #f08a00;box-shadow:0 0 0 2px #fff}
+.mk.qn{min-width:20px;height:20px;padding:0 4px;border-radius:10px;background:#14181f;color:#fff;font:700 11px/20px Overpass,system-ui,sans-serif;text-align:center;border:2px solid #fff;box-shadow:0 1px 3px #0006}
+#movecard.show{display:block}
+#movecard .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px}
+#side{display:flex;flex-direction:column;overflow:hidden}
+@media(max-width:900px){#side{overflow:visible}}
+.tabs{display:flex;gap:4px;padding:8px 10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{border-radius:10px 10px 0 0;background:transparent;font-weight:600;color:var(--soft)}
+.tabs button[aria-selected=true]{background:var(--panel);color:var(--ink);box-shadow:inset 0 -3px 0 var(--accent)}
+.tabs button[hidden]{display:none}
+.pane{flex:1;overflow:auto;padding:14px 16px 28px}
+@media(max-width:900px){.pane{overflow:visible}}
+h2{font-size:20px;margin:6px 0 8px;line-height:1.2}
+h3{font-size:16px;margin:16px 0 6px;color:var(--soft);font-weight:600}
+p{margin:6px 0}
+.muted{color:var(--soft);font-size:14px}
+.here{background:var(--panel);border-radius:12px;padding:10px 12px;margin-bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.here strong{font-size:17px}
+.qgrid{display:grid;gap:6px}
+.qbtn{display:flex;gap:10px;align-items:center;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);font-weight:400;padding:8px 10px}
+.qbtn:hover:not(:disabled){border-color:var(--ink)}
+.qbtn .price{flex:none;width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;display:grid;place-items:center}
+.qbtn .price.p0,.qbtn .price.p1{background:#6b7480}.qbtn .price.p3,.qbtn .price.p4,.qbtn .price.p5{background:#7a0c1e}
+.answer{border-radius:12px;border:1px solid var(--line);padding:10px 12px;margin:8px 0;background:var(--card)}
+.answer.new{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent)}
+.answer .word{font-size:26px;font-weight:800;line-height:1.1}
+.answer .meta{font-size:13px;color:var(--soft)}
+.answer svg.trace{display:block;width:min(100%,360px);height:auto;margin:6px 0}
+.photo{width:min(100%,520px);aspect-ratio:10/9;background-size:100% 300%;border-radius:8px;margin-top:8px;background-color:#222;background-repeat:no-repeat}
+.say{font-size:15px;margin-top:2px}
+.why{font-size:14px;margin-top:4px;padding:6px 8px;background:var(--panel);border-radius:8px}
+.banner{border-radius:12px;padding:12px 14px;margin:8px 0;background:var(--panel)}
+.banner.win{background:#1e7a3c;color:#fff}
+.banner.warn{background:#f08a0022;border:1px solid #f08a00}
+.banner.err{background:#c8102e1c;border:1px solid var(--accent)}
+input[type=search],input[type=number],input[type=text],select{width:100%;min-height:44px;font-size:16px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card)}
+.results{display:grid;gap:4px;margin-top:6px}
+.results button{text-align:left;font-weight:400;background:var(--card);border:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.teampick{display:grid;gap:8px;margin-top:10px}
+.teampick button{display:flex;gap:10px;align-items:center;justify-content:flex-start;font-size:18px;background:var(--card);border:1px solid var(--line)}
+.teampick i{width:22px;height:22px;border-radius:50%;flex:none}
+.check{display:flex;gap:10px;align-items:center;min-height:40px}
+.check input{width:22px;height:22px}
+details{margin:8px 0}summary{cursor:pointer;font-weight:600;min-height:36px}
+.prices td{padding:3px 4px}.prices input{min-height:36px;width:70px;padding:4px 6px}
+#loading{position:fixed;inset:0;display:grid;place-items:center;background:var(--bg);z-index:10;font-size:18px;padding:20px;text-align:center}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:20;background:#14181f;color:#fff;border-radius:10px;padding:10px 16px;font-size:15px;box-shadow:0 2px 10px #0006;display:none;max-width:90vw}
+#toast.show{display:block}
+.credit{font-size:12px;color:var(--soft)}
+.credit a{color:inherit}
+@media(prefers-reduced-motion:no-preference){.answer.new{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.97);opacity:.4}}}
+</style>
+</head>
+<body>
+<div id="loading">Loading the map and data…</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<header>
+ <h1>Seattle Hide and Seek<small id="who"></small></h1>
+ <div class="stats" id="stats"></div>
+ <div class="chips" id="chips"></div>
+</header>
+<main>
+ <section id="mapcol" aria-label="Map">
+  <div id="mapwrap"><div id="mapouter"><div id="mapinner"><img id="mapimg" alt="Seattle seeker map"><div id="lyrs"></div><svg id="overlay" preserveAspectRatio="none"></svg><svg id="draw" preserveAspectRatio="none"></svg><div id="markers"></div></div></div></div>
+  <div id="topleft"><div id="scale" aria-hidden="true"></div><div id="drawbar" role="toolbar" aria-label="Drawing tools"></div><div id="hud" role="status" aria-label="Where you are"></div></div>
+  <div class="mapctl"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zme" aria-label="Center on you" title="Center on you">◎</button><button id="zlyr" aria-label="Map layers" title="Map layers" aria-expanded="false">☰</button><button id="zdraw" aria-label="Draw and measure" title="Draw and measure" aria-expanded="false">✎</button><button id="zhud" aria-label="Where you are: your own answers" title="Where you are" aria-expanded="false">ⓘ</button></div>
+  <div id="lyrpanel" role="group" aria-label="Map layers"></div>
+  <div id="movecard" role="dialog" aria-live="polite"></div>
+ </section>
+ <section id="side">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="pane" id="pane"></div>
+ </section>
+</main>
+<script>/*BOOT*/</script>
+<script>
+// Shared question rules for the multi-team app. The same file runs in the browser (shading, records)
+// and on the Apps Script server (real answers). Plain JavaScript, no browser or Google APIs.
+// Wording and logic are copied from the practice app (practice-app/index.html v6.10).
+var RULES = (function () {
+ const FT = 0.3048, MI = 1609.344, CLOSE = 100 * FT, ELEV_CLOSE = 10 * FT;
+ const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+ const mi = m => m / MI;
+ const fmtD = m => m < 1000 * FT ? Math.round(m / FT / 10) * 10 + ' ft' : mi(m).toFixed(mi(m) < 10 ? 2 : 1) + ' mi';
+ const SECTOR = {N:'N',NE:'NE',NW:'NW',E:'E',W:'W',S:'S',SW:'SW',SE:'SE',Downtown:'Downtown'};
+ const LAND = {north:'North of the Ship Canal', west:'West of the Duwamish (West Seattle side)', middle:'The middle'};
+ const MATCH = [
+  ['land',3,'set','in the same land area as me: north of the Ship Canal, west of the Duwamish, or the middle', v => LAND[v] || v],
+  ['golf',3,'same','nearest public golf course the same as mine'],
+  ['bigp',2,'same','nearest big park the same as mine (Discovery, Green Lake, Magnuson, Arboretum, Seward)'],
+  ['rr',2,'same','nearest RapidRide stop on the same line as mine (C, D, E, G, H)'],
+  ['rt',2,'same','stop served by any route that stops where I am (bus, streetcar, Link or monorail)'],
+  ['cd',2,'set','in the same city council district as me', v => 'District ' + v],
+  ['sec',2,'same','address sector the same as mine (N, NE, NW, E, W, S, SW, or Downtown)', v => SECTOR[v] || v],
+  ['medp',2,'same','nearest medium park the same as mine'],
+  ['hosp',2,'same','nearest hospital (24-hour ER) the same as mine'],
+  ['link',2,'same','nearest Link station the same as mine'],
+  ['lib',2,'same','nearest library the same as mine'],
+  ['ar',2,'set','in the same neighborhood area as me (23 areas)'],
+  ['sk',1,'same','street the same as mine, ignoring N, S, E and W'],
+ ];
+ const MEAS = [
+  ['link','Link station','link'],['water','the water inside the city (Puget Sound with Elliott Bay, Lake Washington, Lake Union, the Ship Canal, the Duwamish or Green Lake)'],
+  ['hosp','hospital','hosp'],['lib','library','lib'],['park','park (any of the 14 big or medium parks)','park'],
+  ['needle','the Space Needle'],['bridge','drawbridge','bridge'],['rrstop','RapidRide stop']];
+ const BASE = [];
+ for (const [k, price, kind, words, fmt] of MATCH) BASE.push({id:'m-'+k, cat:'Matching', price, kind, key:k, fmt,
+   text: (kind === 'set' ? 'Is the hiding place ' : "Is the hiding place's ") + words + '?'});
+ for (const [k, words, nn] of MEAS) BASE.push({id:'d-'+k, cat:'Measuring', price:2, kind:'measure', key:k, nn,
+   text: words.startsWith('the ') ? `Is the hiding place closer to ${words} than I am?` : `Is the hiding place closer to its nearest ${words} than I am to mine?`});
+ BASE.push({id:'d-elev', cat:'Measuring', price:2, kind:'elev', text:'Is the hiding place higher or lower than me?'});
+ for (const [m, price, label] of [[.25,1,'¼ mile'],[.5,2,'½ mile'],[1,2,'1 mile'],[2,2,'2 miles'],[5,3,'5 miles']])
+   BASE.push({id:'r-'+m, cat:'Radar', price, kind:'radar', miles:m, label, text:`Is the hiding place within ${label} of me?`});
+ for (const [m, label] of [[.5,'½ mile'],[1,'1 mile'],[2,'2 miles']])
+   BASE.push({id:'t-'+m, cat:'Thermometer', price:2, kind:'thermo', miles:m, label, text:`Thermometer, ${label}: I'll travel at least ${label} in a straight line, then ask: am I hotter or colder?`});
+ for (const n of [0,1,2]) BASE.push({id:'p-'+n, cat:'Photos', price:3, kind:'photo', n, text:`Photo ${n+1}: show me a street photo taken near the hiding place.`});
+ BASE.push({id:'p-trace', cat:'Photos', price:4, kind:'trace', text:'Street trace: show me the street the hiding place is on (500 ft across, north up, no names).'});
+ const CATS = ['Matching', 'Measuring', 'Radar', 'Thermometer', 'Photos'];
+
+ // The question list with the host's prices (a price the host left blank keeps the default)
+ function catalog(prices) {
+  prices = prices || {};
+  return BASE.map(q => Object.assign({}, q, {base:q.price, price:(prices[q.id] != null && prices[q.id] !== '' && isFinite(+prices[q.id])) ? Math.max(0, Math.round(+prices[q.id])) : q.price}));
+ }
+
+ const LANDS = {north:'north of the Ship Canal', west:'west of the Duwamish (the West Seattle side)', middle:'in the middle'};
+ const SUBJ = {golf:'nearest public golf course', bigp:'nearest big park', medp:'nearest medium park', rr:'nearest RapidRide stop line',
+  hosp:'nearest hospital', link:'nearest Link station', lib:'nearest library', sec:'address sector'};
+ const SAYV = {land:v => LANDS[v] || v, cd:v => 'in District ' + v, ar:v => 'in the ' + v + ' area', sec:v => v === 'Downtown' ? 'Downtown' : v,
+  rr:v => 'the ' + v, golf:v => v + (/(Golf|Course)/.test(v) ? '' : ' Golf Course'), bigp:v => v + (/Park/.test(v) ? '' : ' Park'), medp:v => v + (/Park|Preserve/.test(v) ? '' : ' Park')};
+ const MEAS_THING = {link:'its nearest Link station', water:'the water', hosp:'its nearest hospital', lib:'its nearest library', park:'its nearest big or medium park',
+  needle:'the Space Needle', bridge:'its nearest drawbridge', rrstop:'its nearest RapidRide stop'};
+ const orList = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' or ' + a[a.length - 1];
+
+ // t = the asking team's stop record, h = the hiding place's record (from data.json locs).
+ // ex.start = thermometer start record; ex.media/ex.photoOrder = the hiding place's photos (server only).
+ // quick = only the one-word answer (used to test other possible hiding places for shading).
+ function answer(q, t, h, ex, quick) {
+  ex = ex || {};
+  const r = {q:q.id, cost:q.price};
+  if (q.kind === 'same' || q.kind === 'set') {
+   // the seeker is in exactly one area; the hiding place counts in every area within 100 ft of it
+   const a = q.kind === 'set' && t.one ? [t.one[q.key]] : [].concat(t[q.key]), b = [].concat(h[q.key]);
+   const yes = a.some(v => b.includes(v));
+   r.word = yes ? 'Yes' : 'No';
+   if (quick) return r;
+   const f = v => (q.fmt ? q.fmt(v) : v);
+   const show = q.key === 'sk' ? (x => x.st) : (x => [].concat(x === t && q.kind === 'set' && t.one ? t.one[q.key] : x[q.key]).map(f).join(' / '));
+   r.why = `You: ${show(t)}. Hiding place: ${show(h)}.`;
+   const sv = SAYV[q.key] || (v => v), mine = orList(a.map(sv));
+   if (q.key === 'sk') r.say = yes ? `Yes: the hiding place is also on ${t.st} (ignoring N, S, E and W).` : `No: the hiding place is not on ${t.st} (ignoring N, S, E and W).`;
+   else if (q.kind === 'set') r.say = yes ? `Yes: the hiding place is ${q.key === 'land' && a.length < 2 ? 'also ' : ''}${mine}.` : `No: the hiding place is not ${mine}.`;
+   else if (q.key === 'rt') r.say = !a.length ? 'No: no route stops where you are at weekend midday, so nothing can match.' : yes ? `Yes: at least one of your routes (${a.join(', ')}) also stops at the hiding place.` : `No: none of your routes (${a.join(', ')}) stop at the hiding place.`;
+   else if (q.key === 'rr') r.say = yes ? `Yes: the hiding place's nearest RapidRide stop is also on ${mine}.` : `No: the hiding place's nearest RapidRide stop is not on ${mine}.`;
+   else if (q.key === 'sec') r.say = yes ? `Yes: the hiding place's street is also in the ${mine} sector.` : `No: the hiding place's street is not in the ${mine} sector.`;
+   else r.say = yes ? `Yes: the hiding place's ${SUBJ[q.key]} is also ${mine}.` : `No: the hiding place's ${SUBJ[q.key]} is not ${mine}.`;
+  } else if (q.kind === 'measure') {
+   const a = t.d[q.key], b = h.d[q.key];
+   const closer = b <= a + CLOSE;
+   r.word = closer ? 'Closer' : 'Farther';
+   if (quick) return r;
+   const nm = x => q.nn ? (x[q.nn] || (x.nn && x.nn[q.nn]) || '') : '';
+   r.why = `You: ${fmtD(a)}${nm(t) ? ' (' + nm(t) + ')' : ''}. Hiding place: ${fmtD(b)}${nm(h) ? ' (' + nm(h) + ')' : ''}.` + (closer && b > a ? ' Within 100 ft, so it goes your way.' : '');
+   const yours = nm(t) ? ` Yours is ${nm(t)}, ${fmtD(a)} from you.` : ` You are ${fmtD(a)} away.`;
+   if (a < 1) r.say = closer ? `Closer: the hiding place is within 100 ft of ${MEAS_THING[q.key]}.${yours}` : `Farther: the hiding place is more than 100 ft from ${MEAS_THING[q.key]}.${yours}`;
+   else r.say = closer ? `Closer: the hiding place is less than ${fmtD(a)} from ${MEAS_THING[q.key]}.${yours} A tie within 100 ft counts as closer.` : `Farther: the hiding place is more than ${fmtD(a)} from ${MEAS_THING[q.key]}.${yours}`;
+  } else if (q.kind === 'elev') {
+   const higher = h.el >= t.el - ELEV_CLOSE;
+   r.word = higher ? 'Higher' : 'Lower';
+   if (quick) return r;
+   r.why = `You: about ${Math.round(t.el / FT)} ft. Hiding place: about ${Math.round(h.el / FT)} ft.` + (higher && h.el < t.el ? ' Within 10 ft, so it answers higher.' : '');
+   r.say = higher ? `Higher: the hiding place is above about ${Math.round(t.el / FT - 10)} ft (your height is about ${Math.round(t.el / FT)} ft; within 10 ft counts as higher).` : `Lower: the hiding place is below about ${Math.round(t.el / FT - 10)} ft (your height is about ${Math.round(t.el / FT)} ft).`;
+  } else if (q.kind === 'radar') {
+   const d = dist(t, h), yes = d <= q.miles * MI;
+   r.word = yes ? 'Yes' : 'No';
+   if (quick) return r;
+   r.why = `Straight-line distance: ${fmtD(d)}.`;
+   r.say = yes ? `Yes: the hiding place is within ${q.label} of ${t.n}.` : `No: the hiding place is more than ${q.label} from ${t.n}.`;
+  } else if (q.kind === 'thermo') {
+   const st = ex.start, a = dist(st, h), b = dist(t, h), hot = b <= a + CLOSE;
+   r.word = hot ? 'Hotter' : 'Colder';
+   if (quick) return r;
+   r.why = `Started ${fmtD(a)} away at ${st.n}. Now ${fmtD(b)} away.`;
+   r.say = hot ? `Hotter: ${t.n} is closer to the hiding place than ${st.n} (${fmtD(dist(st, t))} apart), or within 100 ft.` : `Colder: ${t.n} is farther from the hiding place than ${st.n} (${fmtD(dist(st, t))} apart).`;
+  } else if (q.kind === 'photo' || q.kind === 'trace') {
+   const m = ex.media || {};
+   if (q.kind === 'trace') {
+    r.tv = m.tv; r.rot = 0; r.word = 'Street trace';
+    r.cap = 'The street the hiding place is on, 250 ft each way from the place (500 ft across), north up. The bar is 100 ft.';
+   } else {
+    const ph = (m.photos || [])[(ex.photoOrder || [0, 1, 2])[q.n]];
+    if (ph) { r.sprite = ph.f; r.k = ph.k; r.n = ph.n; r.credit = ph.c; r.link = ph.u }
+    r.word = 'Photo ' + (q.n + 1);
+   }
+  }
+  return r;
+ }
+ function mediaReady(q, m) {
+  m = m || {};
+  if (q.kind === 'trace') return !!(m.tv && m.tv.length);
+  if (q.kind === 'photo') return (m.photos || []).length > q.n;
+  return true;
+ }
+ return {FT, MI, CLOSE, ELEV_CLOSE, SECTOR, LAND, CATS, dist, mi, fmtD, catalog, answer, mediaReady};
+})();
+
+</script>
+<script>
+{
+const BOOT = window.BOOT || {asset:'', host:/[?&]host=1/.test(location.search)};
+const AB = BOOT.asset || '';
+const HOST = !!BOOT.host;
+const {FT, MI, SECTOR, LAND, CATS, dist, mi, fmtD} = RULES;
+const minutes = m => Math.round(5 + mi(m) * 5); // rough: 5 min wait plus 12 mph (only if travel times fail to load)
+const fmtTime = ms => { const m = Math.floor(ms / 60000); return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min' };
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch (e) { return d } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch (e) {} };
+const LS_TEAM = 'shs-mt-team-v1';
+
+let D = null, G = null, ME = null, S = null, TEAM = lsGet(LS_TEAM, null), tab = HOST ? 'setup' : 'ask', zoom = 1, baseW = 0, pending = null, lastNew = null, search = '', busy = false;
+let Q = RULES.catalog({}), QBY = Object.fromEntries(Q.map(q => [q.id, q]));
+
+// ---------------- talking to the game server (Apps Script; a local stand-in during tests)
+function call(fn, ...args) {
+ return new Promise((res, rej) => {
+  const run = window.google && google.script && google.script.run;
+  if (run) run.withSuccessHandler(s => { try { res(JSON.parse(s)) } catch (e) { rej(e) } }).withFailureHandler(e => rej(e)).api(fn, args);
+  else fetch('/api', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({fn, args})}).then(r => r.json()).then(j => j && j.error ? rej(new Error(j.error)) : res(j), rej);
+ });
+}
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.className = 'show'; clearTimeout(toast.h); toast.h = setTimeout(() => t.className = '', ms || 4000) }
+async function act(fn, ...args) {
+ if (busy) return;
+ busy = true; document.body.style.cursor = 'progress';
+ try { apply(await call(fn, ...args)) }
+ catch (e) { toast(String(e && e.message || e).replace(/^Error: /, ''), 6000); refresh() }
+ finally { busy = false; document.body.style.cursor = ''; render() }
+}
+async function refresh() {
+ if (busy) return;
+ try { apply(await (HOST ? call('hostPoll', !!refresh.peek) : call('poll', TEAM))) } catch (e) { /* keep the last view; try again next tick */ }
+ render();
+}
+
+// ---------------- the server's view -> this page's state
+let lastRound = null;
+function apply(v) {
+ G = v;
+ const g = v.game;
+ Q = RULES.catalog((g.settings || {}).prices); QBY = Object.fromEntries(Q.map(q => [q.id, q]));
+ if (!HOST && TEAM != null && !v.teams.some(t => t.id === TEAM)) { TEAM = null; lsSet(LS_TEAM, null) }
+ ME = v.me || null;
+ if (lastRound !== null && lastRound !== g.round && g.status === 'play') { pending = null; tab = HOST ? 'live' : 'ask'; if (ME) setTimeout(() => centerOn(ME.loc), 50) }
+ if (lastRound === null && g.status !== 'setup' && ME && ME.loc != null) setTimeout(() => centerOn(ME.loc), 50);
+ lastRound = g.round;
+ const prevNew = S && S.log[0] ? S.log[0].at : null;
+ S = ME ? {phase:g.status === 'play' ? (ME.found ? 'done' : 'play') : g.status, start:g.start, loc:ME.loc, log:ME.log, path:ME.path, spent:ME.spent, asked:ME.asked,
+   meters:ME.meters, travelMin:ME.travelMin, moves:ME.moves, wrong:ME.wrong, t0:g.t0, tEnd:g.tEnd, therm:ME.therm, used:ME.used, ev:ME.ev, found:ME.found, foundAt:ME.foundAt,
+   mpc:(g.settings || {}).mpc ?? 4, draw:lsGet('shs-mt-draw-' + g.round, [])} : null;
+ if (S && S.log[0] && S.log[0].at !== prevNew && prevNew !== null) lastNew = S.log[0].at;
+ if (!allowed('shade')) LY.shade = false;
+ if (!allowed('asked')) LY.asked = false;
+}
+const settings = () => (G && G.game.settings) || {};
+const allowed = k => settings()[k] !== false;
+const hiderIdx = () => G && G.hider ? G.hider.idx : null;
+const score = (t = S) => Math.round(t.travelMin + t.spent * (settings().mpc ?? 4));
+function saveDraw() { if (S && G) lsSet('shs-mt-draw-' + G.game.round, S.draw) }
+
+const L = i => D.locs[i];
+const me = () => L(S.loc);
+
+// ---------------- question list wording (our own)
+const KEYW = {'m-land':'land area', 'm-golf':'golf course', 'm-bigp':'big park', 'm-rr':'RapidRide stop', 'm-rt':'any route', 'm-cd':'city council district',
+ 'm-sec':'address sector', 'm-medp':'medium park', 'm-hosp':'hospital', 'm-link':'Link station', 'm-lib':'library', 'm-ar':'neighborhood area',
+ 'm-sk':'street', 'd-link':'Link station', 'd-water':'the water', 'd-hosp':'hospital', 'd-lib':'library', 'd-park':'park', 'd-needle':'Space Needle',
+ 'd-bridge':'drawbridge', 'd-rrstop':'RapidRide stop', 'd-elev':'higher or lower', 'p-trace':'Street trace'};
+function qHTML(q) {
+ const t = esc(q.text), k = KEYW[q.id] || (q.kind === 'radar' || q.kind === 'thermo' ? q.label : q.kind === 'photo' ? 'Photo ' + (q.n + 1) : '');
+ if (!k) return t;
+ const ek = esc(k), i = t.indexOf(ek);
+ return i < 0 ? t : t.slice(0, i) + '<b>' + ek + '</b>' + t.slice(i + ek.length);
+}
+const CAT_NOTE = {
+ Matching:'Same or different from where you stand. You count in the one area you\u2019re in. The hiding place counts in both areas if it\u2019s within 100 ft of a line (land area, council district, neighborhood area).',
+ Measuring:'Compares the hiding place\u2019s distance to its nearest thing with yours. Only things inside the city limits count. Within 100 ft goes your way (closer); elevation within 10 ft answers higher.',
+ Radar:'A circle around where you stand right now.',
+ Thermometer:'Buy it, then move at least that far in a straight line and read it. No other questions while a trip is open. Within 100 ft counts as hotter.',
+ Photos:'Each photo question shows a different one of the place\u2019s stored photos.'};
+
+// ---------------- map layers (transparent images drawn from the same data as the paper map)
+const LS_LYR = 'shs-mt-layers-v1';
+const LAYERS = [
+ ['places', 'The 144 places', '#111111', 1, ['hi']],
+ ['rail', 'Link, streetcar and monorail', '#28813F', 1, ['lo']],
+ ['rapidride', 'RapidRide lines and stops (dashed: no stops)', '#c8102e', 1, ['lo', 'hi']],
+ ['bus', 'Other frequent buses', '#a3a3a3', 1, ['lo']],
+ ['stops', 'Every stop you can get off at', '#0a5cff', 0, []],
+ ['districts', 'Council districts', '#8e3b9c', 1, ['lo', 'hi']],
+ ['areas', 'Neighborhood areas', '#3b3b3b', 1, ['lo', 'hi']],
+ ['parks', 'Big and medium parks', '#7dbb6a', 1, ['lo', 'hi']],
+ ['golf', 'Golf courses', '#c9cf6a', 1, ['lo', 'hi']],
+ ['hosp', 'Hospitals (24-hour ER)', '#d7191c', 1, ['hi']],
+ ['lib', 'Libraries', '#1f5fa8', 1, ['hi']],
+ ['bridges', 'Drawbridges', '#f2c200', 1, ['hi']],
+ ['needle', 'Space Needle', '#f2c200', 1, ['hi']],
+ ['sectors', 'Address sectors (the street\u2019s direction word)', '#e08a1e', 0, ['lo', 'hi']],
+ ['elev', 'Elevation (100 ft bands, 50 ft lines)', '#bd9f6c', 0, ['lo', 'hi']],
+ ['rtnum', 'Bus route numbers (from the paper map)', '#6b7280', 0, ['hi']],
+ ['asked', 'Where I asked each question (numbered)', '#14181f', 0, []],
+ ['shade', 'Shade ruled-out areas', '#c8102e', 0, []],
+];
+const STACK = ['elev_lo', 'sectors_lo', 'parks_lo', 'golf_lo', 'districts_lo', 'bus_lo', 'rapidride_lo', 'areas_lo', 'rail_lo', 'base_hi',
+ 'elev_hi', 'sectors_hi', 'parks_hi', 'golf_hi', 'districts_hi', 'areas_hi', 'rapidride_hi', 'rtnum_hi', 'lib_hi', 'hosp_hi', 'bridges_hi', 'needle_hi', 'places_hi'];
+let LY = Object.assign(Object.fromEntries(LAYERS.map(l => [l[0], !!l[3]])), lsGet(LS_LYR, {}));
+// All visible layers are painted into one canvas (phones run out of memory with many big pictures).
+let composeRun = 0;
+const blobCache = {};
+async function layerBlob(f) {
+ if (!blobCache[f]) blobCache[f] = fetch(AB + (f === 'base_lo' ? 'map.jpg' : 'layers/' + f + '.png')).then(r => { if (!r.ok) throw new Error(r.status); return r.blob() });
+ return blobCache[f];
+}
+async function compose() {
+ const run = ++composeRun, img = $('mapimg');
+ if (!img.complete || !img.naturalWidth) await new Promise(r => { img.addEventListener('load', r, {once:true}); img.addEventListener('error', r, {once:true}) });
+ const W = img.naturalWidth || 2637, Hh = img.naturalHeight || 4694;
+ const off = document.createElement('canvas'); off.width = W; off.height = Hh;
+ const cx = off.getContext('2d');
+ for (const f of ['base_lo', ...STACK]) {
+  const k = f.replace(/_(lo|hi)$/, '');
+  if (!(k === 'base' || LY[k])) continue;
+  try {
+   const blob = await layerBlob(f);
+   if (run !== composeRun) return;
+   const bm = await createImageBitmap(blob); cx.drawImage(bm, 0, 0, W, Hh); bm.close?.();
+  } catch (e) { delete blobCache[f] }
+  if (run !== composeRun) return;
+ }
+ const c = $('lyrc'); c.width = W; c.height = Hh; c.getContext('2d').drawImage(off, 0, 0); off.width = off.height = 1;
+ img.style.visibility = 'hidden';
+}
+function buildLayers() { $('lyrs').innerHTML = '<canvas id="lyrc" class="lyr" aria-hidden="true"></canvas>'; applyLayers() }
+function applyLayers() { compose(); lsSet(LS_LYR, LY); drawMarkers() }
+function visibleLayers() { return LAYERS.filter(([k]) => !(k === 'shade' && (HOST || !allowed('shade'))) && !(k === 'asked' && (HOST || !allowed('asked')))) }
+function layerPanel() {
+ $('lyrpanel').innerHTML = `<h4>Map layers</h4>` + visibleLayers().map(([k, label, c]) => `<label><input type="checkbox" data-ly="${k}" ${LY[k] ? 'checked' : ''}><span class="sw" style="background:${c}"></span>${esc(label)}${k === 'shade' && S && S.phase !== 'setup' ? ` <span class="muted">(${stillPossible().length} of ${D.places.length} places left)</span>` : ''}</label>`).join('') +
+  `<div class="row" style="margin-top:6px"><button id="ly-all">All on</button><button id="ly-min">Places only</button></div><p class="muted" style="margin:6px 0 0">Sectors: the street's direction word decides. A street with none takes the sector it sits in here.</p>`;
+}
+
+// ---------------- transit times (weekend midday average, door to door, waits included)
+let TT = null, TN = 0;
+const ttMin = (a, b) => TT ? TT[a * TN + b] : minutes(dist(L(a), L(b)));
+
+// ---------------- what's still possible (only for the shading layer, if the host allows it)
+let CELLS = null, cellsLoading = false, fitCache = {key:'', locs:null};
+function fits(i) {
+ for (const r of S.log) {
+  if (r.q === 'declare') { if (r.from === i) return false; continue }
+  const q = QBY[r.q]; if (!q || r.open || r.cancelled || q.kind === 'photo' || q.kind === 'trace') continue;
+  if (q.kind === 'thermo' && r.start == null) continue;
+  if (RULES.answer(q, L(r.from), L(i), {start:L(r.start ?? r.from)}, true).word !== r.word) return false;
+ }
+ return true;
+}
+function fitLocs() {
+ const key = S.t0 + ':' + S.log.length + ':' + (S.log[0]?.at || 0);
+ if (fitCache.key !== key) fitCache = {key, locs:D.locs.map((l, i) => fits(i))};
+ return fitCache.locs;
+}
+function stillPossible() { const f = fitLocs(); return D.places.filter(p => f[p.loc]) }
+
+// ---------------- actions
+function ask(id) {
+ const q = QBY[id];
+ if (!S || S.phase !== 'play' || S.therm || S.used[id]) return;
+ tab = 'log'; act('ask', TEAM, id, L(S.loc));
+}
+function readTherm() { tab = 'log'; act('readTherm', TEAM, L(S.loc)) }
+function cancelTherm() { act('cancelTherm', TEAM) }
+function declare() { tab = 'log'; act('declare', TEAM, me().p || '', me().n) }
+function moveTo(i) {
+ if (!S || S.phase !== 'play' || i === S.loc) return;
+ const d = dist(me(), L(i)), t = ttMin(S.loc, i);
+ pending = null;
+ act('move', TEAM, i, t, Math.round(d), L(i).n);
+}
+function hostStart(startLoc) {
+ const s = settings(), minT = s.minMin ?? 20, maxT = s.maxMin || 0;
+ const inRange = i => { const t = ttMin(startLoc, D.places[i].loc); return t >= minT && (!maxT || t <= maxT) };
+ let pool = D.places.map((p, i) => i).filter(inRange);
+ if (!pool.length) pool = D.places.map((p, i) => i).filter(i => ttMin(startLoc, D.places[i].loc) >= minT);
+ if (!pool.length) pool = D.places.map((p, i) => i).filter(i => D.places[i].loc !== startLoc);
+ pending = null; tab = 'live';
+ act('hostStart', {start:startLoc, pool});
+}
+
+// ---------------- map
+function toPct(l) { const [x0, y0, x1, y1] = D.frame; return [(l.x - x0) / (x1 - x0) * 100, (y1 - l.y) / (y1 - y0) * 100] }
+function nearestLoc(x, y) { let b = -1, bd = 1e18; D.locs.forEach((l, i) => { const d = (l.x - x) ** 2 + (l.y - y) ** 2; if (d < bd) { bd = d; b = i } }); return b }
+function setZoom(z, cx, cy) {
+ const w = $('mapwrap'); const old = zoom; zoom = Math.max(1, Math.min(6, z));
+ cx ??= w.clientWidth / 2; cy ??= w.clientHeight / 2;
+ const fx = (w.scrollLeft + cx) / old, fy = (w.scrollTop + cy) / old;
+ $('mapinner').style.width = baseW * zoom + 'px';
+ w.scrollLeft = fx * zoom - cx; w.scrollTop = fy * zoom - cy;
+ drawMarkers();
+}
+function fit() { baseW = $('mapwrap').clientWidth; $('mapinner').style.width = baseW * zoom + 'px'; drawMarkers() }
+function centerOn(i) {
+ if (i == null || !D) return;
+ const w = $('mapwrap'), [px, py] = toPct(L(i)), inner = $('mapinner');
+ if (zoom < 2.5) setZoom(2.5);
+ w.scrollLeft = inner.clientWidth * px / 100 - w.clientWidth / 2;
+ w.scrollTop = inner.clientHeight * py / 100 - w.clientHeight / 2;
+}
+function mk(cls, i, title, txt, style) { const [x, y] = toPct(L(i)); return `<div class="mk ${cls}" style="left:${x}%;top:${y}%;${style || ''}" title="${esc(title || '')}">${cls === 'hider' ? '★' : esc(txt ?? '')}</div>` }
+let ROUTES = null, routesLoading = false, RHL = null;
+function needRoutes() { if (!ROUTES && !routesLoading) { routesLoading = true; fetch(AB + 'routes.json').then(r => r.json()).then(j => { ROUTES = j; drawMarkers() }).catch(() => { routesLoading = false }) } return !!ROUTES }
+function routesHere(i) { return L(i).rt || [] }
+function placesSharing(i) { const rs = routesHere(i); return D.places.filter(p => p.loc !== i && (L(p.loc).rt || []).some(r => rs.includes(r))) }
+function drawScale() {
+ const ppm = $('mapinner').clientWidth / (D.frame[2] - D.frame[0]);
+ const opts = [[100 * FT, '100 ft'], [250 * FT, '250 ft'], [500 * FT, '500 ft'], [MI / 4, '¼ mi'], [MI / 2, '½ mi'], [MI, '1 mi'], [2 * MI, '2 mi'], [5 * MI, '5 mi']];
+ let pick = opts[0]; for (const o of opts) if (o[0] * ppm <= 150) pick = o;
+ $('scale').innerHTML = `${pick[1]}<div class="bar" style="width:${Math.round(pick[0] * ppm)}px"></div>`;
+}
+function drawMarkers() {
+ if (!D || !G) return;
+ drawScale(); renderDraw(); hud();
+ let h = '';
+ const st = G.game.status, over = st === 'over', open = over || (S && S.found);
+ if (G.game.start != null && st !== 'setup') h += mk('start', G.game.start, 'Start');
+ if (S && LY.asked && allowed('asked') && !open) {
+  const at = new Map(), add = (i, t) => { if (!at.has(i)) at.set(i, []); at.get(i).push(t) };
+  [...S.log].reverse().filter(r => r.q !== 'declare').forEach((r, n) => { add(r.from, String(n + 1)); if (r.start != null && r.start !== r.from) add(r.start, (n + 1) + '▸') });
+  for (const [i, ns] of at) h += mk('qn', i, 'Questions ' + ns.join(', '), ns.length > 3 ? ns[0] + '–' + ns[ns.length - 1] : ns.join(','));
+ }
+ if (S && open) for (const r of S.log) if (r.from != null) h += mk('q', r.from);
+ if (S && S.therm) h += mk('therm', S.therm.start, 'Thermometer start');
+ if (pending != null) h += mk('pend', pending);
+ if (RHL != null) for (const p of placesSharing(RHL)) h += mk('rtp', p.loc, 'Shares a route');
+ // other teams: the host sees everyone; everyone sees everyone after the game
+ if (HOST || over) for (const t of G.teams) if (t.loc != null && t.id !== TEAM) h += mk('team', t.loc, t.name, t.name.slice(0, 1).toUpperCase(), `background:${t.color}`);
+ if (S && S.loc != null) h += mk('you', S.loc, 'You');
+ if (hiderIdx() != null && (open || refresh.peek)) h += mk('hider', D.places[hiderIdx()].loc, 'Hiding place');
+ $('markers').innerHTML = h;
+ const [x0, y0, x1, y1] = D.frame, sv = $('overlay'), k = 1000 / (x1 - x0);
+ sv.setAttribute('viewBox', `0 0 1000 ${1000 * (y1 - y0) / (x1 - x0)}`);
+ let g = '';
+ if (S && LY.shade && allowed('shade') && S.phase !== 'setup') {
+  if (!CELLS && !cellsLoading) { cellsLoading = true; fetch(AB + 'cells.json').then(r => r.json()).then(c => { CELLS = c; drawMarkers() }).catch(() => { cellsLoading = false }) }
+  if (CELLS) { const f = fitLocs(); g += `<path d="${D.locs.map((l, i) => f[i] ? '' : CELLS[i]).join('')}" fill="#c8102e" fill-opacity=".3"/>` }
+ }
+ if (RHL != null && needRoutes()) {
+  const d = routesHere(RHL).flatMap(n => (ROUTES.paths[n] || []).map(f => { let s = ''; for (let j = 0; j < f.length; j += 2) s += (j ? 'L' : 'M') + ((f[j] - x0) * k).toFixed(1) + ' ' + ((y1 - f[j + 1]) * k).toFixed(1); return s })).join('');
+  g += `<path d="${d}" fill="none" stroke="#fff" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".8"/><path d="${d}" fill="none" stroke="#f08a00" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+ }
+ if (LY.stops) { if (!drawMarkers.dots) drawMarkers.dots = D.locs.map(l => l.p ? '' : `<circle cx="${((l.x - x0) * k).toFixed(1)}" cy="${((y1 - l.y) * k).toFixed(1)}" r="1.6"/>`).join(''); g += `<g fill="#0a5cff" fill-opacity=".75" stroke="#fff" stroke-width=".8" vector-effect="non-scaling-stroke">${drawMarkers.dots}</g>` }
+ const line = (path, col) => { const pts = path.map(i => `${((L(i).x - x0) * k).toFixed(1)},${((y1 - L(i).y) * k).toFixed(1)}`).join(' '); return `<polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2.2" stroke-dasharray="6 4" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>` };
+ if (over) { for (const t of G.teams) if (t.path && t.path.length > 1 && t.id !== TEAM) g += line(t.path, t.color) }
+ if (S && open && S.path.length > 1) g += line(S.path, '#0a5cff');
+ sv.innerHTML = g;
+}
+function routesLine(i) { const rs = routesHere(i); return `<div class="muted">Routes here: ${rs.length ? esc(rs.join(', ')) : 'none at weekend midday'}${RHL === i ? ` · ${placesSharing(i).length} places share one` : ''}</div>` }
+function routesBtn(i) { return routesHere(i).length ? `<button id="mc-rt">${RHL === i ? 'Hide routes' : 'Show routes'}</button>` : '' }
+function moveCard() {
+ const c = $('movecard');
+ if (pending == null || !D) { c.className = ''; c.innerHTML = ''; return }
+ const l = L(pending);
+ let btn = '';
+ if (HOST && G && G.game.status !== 'play') btn = `<button class="primary" id="mc-start">Start the game here</button>`;
+ else if (S && S.phase === 'play') btn = `<button class="go" id="mc-go" ${busy ? 'disabled' : ''}>Move here</button>`;
+ const info = S && S.phase === 'play' ? ` <span class="muted">About ${ttMin(S.loc, pending)} min by transit${TT ? '' : ' (rough)'} · ${fmtD(dist(me(), l))} straight line</span>` : '';
+ c.innerHTML = `<div><strong>${esc(l.n)}</strong>${info}</div>${routesLine(pending)}<div class="row">${btn}${routesBtn(pending)}<button id="mc-x">Close</button></div>`;
+ c.className = 'show';
+}
+
+// ---------------- drawing and measuring (kept on this phone only)
+let tool = null, pen = '#c8102e', cur = null, clearArm = false;
+const COLORS = ['#c8102e', '#0a5cff', '#14181f'];
+function toMap(e) { const r = $('mapinner').getBoundingClientRect(), [x0, y0, x1, y1] = D.frame; return [x0 + (e.clientX - r.left) / r.width * (x1 - x0), y1 - (e.clientY - r.top) / r.height * (y1 - y0)] }
+const dd = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+let hostDraw = [];
+const drawList = () => S ? S.draw : hostDraw;
+function renderDraw() {
+ const [x0, y0, x1, y1] = D.frame, k = 1000 / (x1 - x0), sv = $('draw');
+ sv.setAttribute('viewBox', `0 0 1000 ${1000 * (y1 - y0) / (x1 - x0)}`);
+ const u = Math.max($('mapinner').clientWidth, 1) / 1000, fs = 13 / u;
+ const P = p => [((p[0] - x0) * k).toFixed(1), ((y1 - p[1]) * k).toFixed(1)];
+ const lab = (p, t, c) => `<text x="${P(p)[0]}" y="${P(p)[1]}" font-size="${fs.toFixed(2)}" font-weight="700" fill="${c}" stroke="#fff" stroke-width="${(3 / u).toFixed(2)}" paint-order="stroke" text-anchor="middle" dy="${(-6 / u).toFixed(2)}" font-family="Overpass,system-ui,sans-serif">${esc(t)}</text>`;
+ const one = it => {
+  const c = it.c, st = `stroke="${c}" stroke-width="3" fill="none" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"`;
+  if (it.t === 'line') { const [a, b] = [P(it.a), P(it.b)]; return `<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${st}/>` + lab([(it.a[0] + it.b[0]) / 2, (it.a[1] + it.b[1]) / 2], fmtD(dd(it.a, it.b)), c) }
+  if (it.t === 'circle') { const a = P(it.a), b = P(it.b), r = (dd(it.a, it.b) * k).toFixed(1); return `<circle cx="${a[0]}" cy="${a[1]}" r="${r}" ${st}/><line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" ${st} stroke-dasharray="4 4"/>` + lab(it.b, 'r ' + fmtD(dd(it.a, it.b)), c) }
+  if (it.t === 'pen') return `<polyline points="${it.pts.map(p => P(p).join(',')).join(' ')}" ${st}/>`;
+  return '';
+ };
+ sv.innerHTML = drawList().map(one).join('') + (cur ? one(cur) : '');
+}
+const LS_HUD = 'shs-mt-hud-v1';
+let hudOn = !!lsGet(LS_HUD, false);
+function hud() {
+ const el = $('hud'); el.classList.toggle('show', hudOn); $('zhud').setAttribute('aria-expanded', hudOn);
+ if (!hudOn || !D) return;
+ const i = (S && S.loc) ?? pending;
+ if (i == null) { el.innerHTML = '<strong>Where you are</strong><div class="muted">Tap a stop to see its values.</div>'; return }
+ const t = L(i), one = t.one || {land:t.land[0], cd:t.cd[0], ar:t.ar[0]}, nm = k => t[k] || (t.nn && t.nn[k]) || '';
+ const row = (a, b) => `<tr><td>${a}</td><td>${esc(b)}</td></tr>`;
+ el.innerHTML = `<strong>${esc(t.n)}</strong><table><tbody>` +
+  row('Elevation', `about ${Math.round(t.el / FT)} ft`) + row('Land area', LAND[one.land] || one.land) + row('Council district', 'District ' + one.cd) +
+  row('Neighborhood area', one.ar) + row('Address sector', SECTOR[t.sec] || t.sec) + row('Street', t.st) +
+  row('Nearest Link', `${t.link}, ${fmtD(t.d.link)}`) + row('Nearest RapidRide stop', `${[].concat(t.rr).join(' / ')}, ${fmtD(t.d.rrstop)}`) + row('Routes here', t.rt && t.rt.length ? t.rt.join(', ') : 'none at weekend midday') +
+  row('Nearest hospital', `${t.hosp}, ${fmtD(t.d.hosp)}`) + row('Nearest library', `${t.lib}, ${fmtD(t.d.lib)}`) +
+  row('Nearest big park', t.bigp) + row('Nearest medium park', t.medp) + row('Nearest park (any)', `${nm('park')}, ${fmtD(t.d.park)}`) +
+  row('Nearest golf course', t.golf) + row('Nearest drawbridge', `${nm('bridge')}, ${fmtD(t.d.bridge)}`) +
+  row('Water', fmtD(t.d.water)) + row('Space Needle', fmtD(t.d.needle)) + '</tbody></table>';
+}
+function drawBar() {
+ const b = (id, label, on) => `<button id="${id}" ${on != null ? `aria-pressed="${on}"` : ''}>${label}</button>`;
+ $('drawbar').innerHTML = b('dt-line', 'Line + length', tool === 'line') + b('dt-circle', 'Circle', tool === 'circle') + b('dt-pen', 'Pen', tool === 'pen') +
+  COLORS.map(c => `<button class="col" data-col="${c}" aria-label="Color" aria-pressed="${pen === c}" style="background:${c};${pen === c ? 'outline:3px solid var(--you);outline-offset:1px' : ''}"></button>`).join('') +
+  b('dt-undo', 'Undo') + b('dt-clear', clearArm ? 'Tap again to clear' : 'Clear') + b('dt-done', 'Done');
+ $('mapwrap').classList.toggle('drawing', !!tool);
+}
+function setTool(t) { tool = t; clearArm = false; drawBar() }
+
+// ---------------- team panes
+function traceSVG(tv, rot) {
+ const R = 76.2, bar = 30.48;  // 500 ft circle, north up
+ const pl = (tv || []).map(l => `<polyline points="${l.map(([x, y]) => x.toFixed(1) + ',' + (-y).toFixed(1)).join(' ')}"/>`).join('');
+ return `<svg class="trace" viewBox="-86 -86 172 172" role="img" aria-label="Street trace"><circle r="${R}" fill="var(--card, #fff)" stroke="#9aa0a6" stroke-width=".8" stroke-dasharray="2 2"/>
+  <g transform="rotate(${rot})" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${pl}</g>
+  <g stroke="#6b7280" stroke-width="1.4"><line x1="-82" y1="82" x2="${(-82 + bar).toFixed(1)}" y2="82"/></g><text x="${(-82 + bar / 2).toFixed(1)}" y="77" font-size="6.5" text-anchor="middle" fill="#6b7280">100 ft</text>
+  ${rot ? '' : '<g fill="#6b7280"><path d="M72 -66 l-4 9 h8 z"/><text x="72" y="-70" font-size="7" text-anchor="middle">N</text></g>'}</svg>`;
+}
+function hereBox() {
+ if (!S || S.phase === 'setup' || S.loc == null) return '';
+ const l = me(), atPlace = l.p ? ' · one of the ' + D.places.length + ' places' : '';
+ return `<div class="here"><div><div class="muted">You are at</div><strong>${esc(l.n)}</strong><div class="muted">${esc(l.st)}${atPlace}</div></div>${S.phase === 'play' ? `<button class="primary" id="declare" ${l.p && !busy ? '' : 'disabled'} ${l.p ? '' : 'title="Stand at one of the places to declare"'}>I'm at the hiding place</button>` : ''}</div>`;
+}
+function waiting() {
+ return `<h2>Waiting for the host to start</h2><p>You're on <strong>${esc(myTeam().name)}</strong>. Every team starts at the same stop when the host presses Start. This page checks every few seconds.</p>
+ <ol><li>Ask questions, draw the answers on your paper map (or here), and move around.</li><li>Win by standing at the hiding place and declaring it. A wrong declare costs ${settings().wrongCost ?? 10} coins.</li><li>Score = transit minutes + ${settings().mpc ?? 4} min for every coin spent. Lower is better. Everyone keeps going until they find it.</li><li>Each question can be asked once per game. Other teams see how many questions you've asked and coins you've used, but not your questions.</li></ol>
+ <p class="muted">Meanwhile you can look around the map and turn layers on and off.</p>`;
+}
+function doneBanner() {
+ if (!S || !S.found) return '';
+ const p = hiderIdx() != null ? D.places[hiderIdx()] : null;
+ return `<div class="banner win"><strong style="font-size:20px">Found it!</strong><div>${p ? `The hiding place was <strong>${esc(p.name)}</strong>. ` : ''}Your score: <strong>${score()}</strong>${rankText()}.</div>${G.game.status === 'play' ? '<div>Other teams are still searching, so keep it to yourselves.</div>' : ''}</div>`;
+}
+function paneAsk() {
+ if (S.phase === 'setup') return waiting();
+ if (S.phase !== 'play') return hereBox() + doneBanner() + (S.phase === 'over' && !S.found ? `<div class="banner">The game is over. See the Teams tab.</div>` : '');
+ let h = hereBox() + `<p class="muted">Each question can be asked once per game. Asked ones are locked.</p>`;
+ if (S.therm) {
+  const q = QBY[S.therm.q], moved = dist(me(), L(S.therm.start)), ok = moved >= q.miles * MI;
+  h += `<div class="banner warn"><strong>Thermometer trip open (${q.label}).</strong> You've moved ${fmtD(moved)} in a straight line from ${esc(L(S.therm.start).n)}. ${ok ? 'Far enough: read it now, or keep going.' : 'Keep moving to unlock it.'}<div class="row" style="margin-top:8px"><button class="primary" id="therm-read" ${ok && !busy ? '' : 'disabled'}>Read thermometer</button><button id="therm-x" ${busy ? 'disabled' : ''}>Cancel trip</button></div></div>`;
+ }
+ for (const cat of CATS) {
+  h += `<h3>${cat}</h3><p class="muted">${CAT_NOTE[cat]}</p><div class="qgrid">`;
+  for (const q of Q.filter(q => q.cat === cat)) {
+   const used = !!S.used[q.id], dis = S.therm || used || busy;
+   h += `<button class="qbtn${used ? ' used' : ''}" data-q="${q.id}" ${dis ? 'disabled' : ''} ${used ? 'aria-label="' + esc(q.text) + ' (already asked)"' : ''}><span class="price p${q.price}">${q.price}</span><span>${qHTML(q)}</span>${used ? '<span class="tag">Asked</span>' : ''}</button>`;
+  }
+  h += '</div>';
+ }
+ return h;
+}
+function entry(r, open) {
+ const q = QBY[r.q], when = new Date(r.at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+ const title = r.q === 'declare' ? 'Declared' : q ? q.text : r.q;
+ const where = r.start != null && r.start !== r.from ? `started at ${esc(L(r.start).n)}, read at ${esc(L(r.from).n)}` : 'asked at ' + esc(L(r.from).n);
+ let h = `<div class="answer ${r.at === lastNew ? 'new' : ''}"><div class="meta">${esc(when)} · ${where}${r.cost ? ' · ' + r.cost + ' coin' + (r.cost > 1 ? 's' : '') : ''}</div><div>${esc(title)}</div><div class="word">${esc(r.word)}</div>`;
+ if (r.say) h += `<div class="say">${esc(r.say)}</div>`;
+ if (r.sprite) h += `<div class="photo" role="img" aria-label="${esc(r.word)}" style="background-image:url('${esc(AB + r.sprite)}');background-position:0 ${r.n > 1 ? (r.k / (r.n - 1) * 100) : 0}%;background-size:100% ${r.n * 100}%"></div>`;
+ if (r.tv) h += traceSVG(r.tv, r.rot || 0);
+ if (r.cap) h += `<div class="muted">${esc(r.cap)}</div>`;
+ if (r.credit) h += `<div class="credit">Photo: ${esc(r.credit)}${r.link && /^https:\/\//.test(r.link) ? ` on <a href="${esc(r.link)}" target="_blank" rel="noopener">Mapillary</a>` : ' on Mapillary'}, CC BY-SA, blurred${r.link ? '' : ' (link after you find it)'}</div>`;
+ if (open && r.why) h += `<div class="why">${esc(r.why)}</div>`;
+ return h + '</div>';
+}
+function paneLog() {
+ if (S.phase === 'setup') return waiting();
+ const open = S.phase === 'over' || S.found;
+ if (!S.log.length) return hereBox() + '<p class="muted">No questions yet. Answers show here, newest first. Draw each one on your paper map.</p>';
+ return hereBox() + doneBanner() + (open ? '<p class="muted">You\u2019re done, so each answer now shows why.</p>' : '<p class="muted">Newest first. The reasons behind each answer show once you find the hiding place.</p>') + S.log.map(r => entry(r, open)).join('');
+}
+function paneMove() {
+ const qq = search.trim().toLowerCase(), rank = l => { const n = l.n.toLowerCase().replace(/ \(.*\)$/, ''); return (n === qq ? 0 : n.startsWith(qq) ? 1 : 2) + (l.p ? 0 : 0.5) };
+ const res = qq.length >= 2 ? D.locs.map((l, i) => [l, i]).filter(([l]) => l.n.toLowerCase().includes(qq)).sort((a, b) => rank(a[0]) - rank(b[0])).slice(0, 12) : [];
+ const play = S && S.phase === 'play', hs = HOST && G.game.status !== 'play';
+ return hereBox() + `<h2>${hs ? 'Pick the start stop' : play ? 'Move' : 'Find a stop'}</h2><p>Tap the map and the pin snaps to the nearest bus, streetcar, Link or monorail stop. Or search for a stop by name.</p>
+ <input type="search" id="search" placeholder="Stop name, like Aurora or Market St" value="${esc(search)}" autocomplete="off">
+ <div class="results">${res.map(([l, i]) => `<button data-pick="${i}">${esc(l.n)}${l.p ? ' <span class="muted">· place</span>' : ''}</button>`).join('')}</div>
+ ${play ? `<p class="muted">Travel is a jump. The time is the average door-to-door trip on weekend midday schedules (11 am to 3 pm), counting waits, transfers and walking, or walking alone when that's quicker.</p>` : ''}`;
+}
+function rankText() {
+ const f = G.teams.filter(t => t.found).sort((a, b) => a.score - b.score);
+ const i = f.findIndex(t => t.id === TEAM);
+ return i < 0 ? '' : ` · #${i + 1} of ${f.length} found so far`;
+}
+function myTeam() { return G.teams.find(t => t.id === TEAM) || {name:'?'} }
+function standings(showAll) {
+ const st = G.game.status, over = st === 'over';
+ const ts = [...G.teams].sort((a, b) => (b.found - a.found) || (a.found ? a.score - b.score : a.id - b.id));
+ const row = (t, i) => `<tr${t.id === TEAM ? ' style="font-weight:700"' : ''}><td>${t.found ? i + 1 : '\u2013'}</td><td><span class="swatch" style="background:${t.color}"></span>${esc(t.name)}</td><td>${st === 'setup' ? 'Waiting' : t.found ? 'Found' : over ? 'Not found' : 'Searching'}</td><td>${t.asked}</td><td>${t.spent}</td>${showAll || over ? `<td>${t.travelMin}</td>` : ''}<td>${t.found || over || showAll ? '<b>' + t.score + '</b>' : '\u2013'}</td>${HOST ? `<td>${t.loc != null ? esc(L(t.loc).n) : ''}</td>` : ''}</tr>`;
+ return `<table><thead><tr><th>#</th><th>Team</th><th>Status</th><th>Questions</th><th>Coins</th>${showAll || over ? '<th>Transit min</th>' : ''}<th>Score</th>${HOST ? '<th>Now at</th>' : ''}</tr></thead><tbody>${ts.map(row).join('')}</tbody></table>
+ <p class="muted">Score = transit minutes + ${settings().mpc ?? 4} min per coin used (wrong declares too). Lower is better. ${HOST || over ? '' : 'Scores show once a team finds it.'}</p>`;
+}
+function gameLog() {
+ const open = S.phase === 'over' || S.found, t = at => new Date(at).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+ const out = ['Seattle Hide and Seek game log, team ' + myTeam().name, `Game ${G.game.round}, started ${new Date(S.t0).toLocaleString()} at ${L(S.start).n}`, ''];
+ const items = [...S.ev.filter(e => e.k === 'move').map(e => ({at:e.at, e})), ...S.log.map(r => ({at:r.at, r}))].sort((a, b) => a.at - b.at);
+ let tm = 0;
+ for (const it of items) {
+  if (it.e) { tm += it.e.min; out.push(`${t(it.at)}  MOVE  ${L(it.e.from).n} -> ${L(it.e.to).n}: ${it.e.min} min, ${fmtD(it.e.m)} (transit total ${tm} min)`) }
+  else {
+   const r = it.r, q = QBY[r.q];
+   const what = r.q === 'declare' ? `DECLARE (wrong, ${r.cost || 0}c)` : `ASK ${q.cat}${r.cost ? ' (' + r.cost + 'c)' : ''}: ${q.text.replace(/^Thermometer, [^:]+: /, 'Thermometer ' + (q.label || '') + ': ')}`;
+   const at = r.start != null && r.start !== r.from ? `${L(r.start).n} -> ${L(r.from).n}` : L(r.from).n;
+   out.push(`${t(r.at)}  ${what}  @ ${at}  =>  ${r.word}${r.say && !r.say.startsWith(r.word + ':') ? ' (' + r.say + ')' : r.say ? ' (' + r.say.slice(r.word.length + 2) + ')' : ''}${open && r.why ? '  [after: ' + r.why + ']' : ''}`);
+  }
+ }
+ out.push('');
+ out.push(`Totals: ${S.asked} questions, ${S.spent} coins, ${S.moves} moves, ${mi(S.meters).toFixed(1)} mi, ~${S.travelMin} transit min, ${S.wrong} wrong declares`);
+ out.push(`Score: ${score()} (${S.travelMin} transit min + ${S.spent} coins x ${S.mpc} min)`);
+ if (open && hiderIdx() != null) out.push(`${S.found ? 'FOUND' : 'NOT FOUND'}: the hiding place was ${D.places[hiderIdx()].name} (${D.places[hiderIdx()].id})`);
+ else out.push('Still searching (hiding place not shown).');
+ return out.join('\n');
+}
+function paneTeams() {
+ const st = G.game.status;
+ let h = doneBanner();
+ if (st === 'over' && hiderIdx() != null) { const p = D.places[hiderIdx()]; h += `<div class="banner"><strong>Game over.</strong> The hiding place was <strong>${esc(p.name)}</strong> (${esc(p.kind === 'rail' ? p.lines : 'bus ' + p.lines)}). The map shows every team's path.</div>` }
+ h += `<h2>Teams</h2>` + standings(false);
+ if (S && st !== 'setup') h += `<h3>Your game</h3><table><tbody>
+  <tr><td>Started at</td><td>${esc(L(S.start).n)}</td></tr>
+  <tr><td>Score so far</td><td><b>${score()}</b> (${S.travelMin} transit min + ${S.spent} coins \u00d7 ${S.mpc} min)</td></tr>
+  <tr><td>Questions</td><td>${S.asked} (${S.spent} coins)</td></tr>
+  <tr><td>Travel</td><td>${mi(S.meters).toFixed(1)} mi in ${S.moves} moves, about ${S.travelMin} min</td></tr>
+  <tr><td>Wrong declares</td><td>${S.wrong}</td></tr>
+  <tr><td>Real time</td><td>${fmtTime((st === 'over' ? S.tEnd : S.found ? S.foundAt : G.now) - S.t0)}</td></tr></tbody></table>
+  <h3>Game log</h3><p class="muted">A plain-text record of your moves and answers.</p><div class="row"><button id="copylog">Copy game log</button><button id="showlog">Show it</button></div><div id="logout"></div>`;
+ h += `<h3>Wrong team?</h3><div class="row"><button id="switch">Switch team on this phone</button></div>`;
+ return h;
+}
+function paneLobby() {
+ if (!G.teams.length) return `<h2>Welcome</h2><p>The host hasn't set up the teams yet. This page checks every few seconds.</p>`;
+ return `<h2>Which team are you?</h2><p>Pick your team. One phone per team is plenty. This phone remembers it.</p>
+  <div class="teampick">${G.teams.map(t => `<button data-team="${t.id}"><i style="background:${t.color}"></i>${esc(t.name)}</button>`).join('')}</div>
+  <p class="muted">Honor rule: only ever enter your own real location, and don't look at another team's screen.</p>`;
+}
+
+// ---------------- host panes
+let draftTeams = null, draftSet = null, endArm = false, peekArm = false, pricesOpen = false, lastHtml = '';
+function paneSetup() {
+ const st = G.game.status;
+ if (st === 'play') return `<div class="banner">A game is running. See Live.</div>`;
+ const s = draftSet || JSON.parse(JSON.stringify(settings()));
+ const names = draftTeams || (() => { const a = G.teams.map(t => t.name); while (a.length < 6) a.push(''); return a })();
+ draftSet = s; draftTeams = names;
+ const opt = (id, vals, cur, f) => `<select id="${id}">${vals.map(k => `<option value="${k}" ${k === cur ? 'selected' : ''}>${f(k)}</option>`).join('')}</select>`;
+ const saved = JSON.stringify(names.map(n => n.trim()).filter(Boolean)) === JSON.stringify(G.teams.map(t => t.name)) && JSON.stringify(s) === JSON.stringify(settings());
+ let h = `<h2>Set up the game</h2>`;
+ if (st === 'over') h += `<div class="banner">The last game is over. Change anything below, save, then start a new one.</div>`;
+ h += `<h3>Teams (up to 6)</h3><div class="grid2">${names.map((n, i) => `<input type="text" data-tn="${i}" value="${esc(n)}" placeholder="Team ${i + 1}" maxlength="30">`).join('')}</div>
+ <p class="muted">Leave a box empty for no team. Saving resets every team's coins and questions.</p>
+ <h3>Hiding place: transit time from the start</h3><div class="grid2"><label>At least ${opt('s-min', [0, 10, 15, 20, 25, 30, 40, 50], s.minMin, k => k ? k + ' min' : 'No minimum')}</label><label>At most ${opt('s-max', [0, 30, 40, 45, 50, 60, 75, 90], s.maxMin || 0, k => k ? k + ' min' : 'No maximum')}</label></div>
+ <p class="muted">It also skips the hiding places of the last 3 games.</p>
+ <h3>Score and penalties</h3><div class="grid2"><label>Minutes per coin ${opt('s-mpc', [0, 2, 3, 4, 5, 6, 8, 10], s.mpc, k => k ? k + ' min' : 'Coins don\u2019t count')}</label><label>Wrong declare ${opt('s-wrong', [0, 2, 5, 10, 15, 20], s.wrongCost, k => k + ' coins')}</label></div>
+ <h3>Map helpers teams may use</h3>
+ <label class="check"><input type="checkbox" id="s-shade" ${s.shade ? 'checked' : ''}> Shading of ruled-out areas</label>
+ <label class="check"><input type="checkbox" id="s-asked" ${s.asked ? 'checked' : ''}> Numbered marks where each question was asked</label>
+ <details id="prices" ${pricesOpen ? 'open' : ''}><summary>Question prices (blank = default)</summary><table class="prices"><tbody>${Q.map(q => `<tr><td><input type="number" min="0" max="20" data-price="${q.id}" value="${s.prices && s.prices[q.id] != null ? s.prices[q.id] : ''}" placeholder="${q.base}"></td><td>${qHTML(q)}</td></tr>`).join('')}</tbody></table></details>
+ <div class="row" style="margin-top:10px"><button class="${saved ? '' : 'primary'}" id="h-save" ${busy ? 'disabled' : ''}>${saved ? 'Saved' : 'Save teams and settings'}</button>${saved ? '' : '<span class="muted">Not saved yet.</span>'}</div>
+ <h3>Start</h3>`;
+ if (!G.teams.length) h += `<p class="muted">Save the teams first.</p>`;
+ else if (!saved) h += `<p class="muted">Save your changes first.</p>`;
+ else h += `<p>Every team starts at the same stop. Tap it on the map, search for it in Move, or use a random place.</p>
+  <div class="row">${pending != null ? `<button class="go" id="h-start" ${busy ? 'disabled' : ''}>Start at ${esc(L(pending).n)}</button>` : ''}<button id="h-rnd" ${busy ? 'disabled' : ''}>Start at a random place</button></div>`;
+ h += `<h3>Links</h3><p class="muted">Teams open the game link without <code>host=1</code>. Keep this host link to yourself.</p>${BOOT.url ? `<p><input type="text" readonly value="${esc(BOOT.url)}" id="teamlink"></p>` : ''}`;
+ return h;
+}
+function paneLive() {
+ const st = G.game.status;
+ let h = '';
+ if (st === 'setup') return `<div class="banner">No game running yet. Set it up and start it in Setup.</div><h2>Teams</h2>` + standings(true);
+ h += `<h2>${st === 'play' ? 'Game ' + G.game.round + ' is running' : 'Game ' + G.game.round + ' is over'}</h2>
+ <p class="muted">Started ${new Date(G.game.t0).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'})} at ${esc(L(G.game.start).n)} · ${fmtTime((st === 'over' ? G.game.tEnd : G.now) - G.game.t0)}</p>`;
+ h += standings(true);
+ if (G.hider && (refresh.peek || st === 'over')) { const p = D.places[G.hider.idx]; h += `<div class="banner"><strong>Hiding place:</strong> ${esc(p.name)} (${esc(p.id)})</div>` }
+ if (st === 'play') {
+  h += `<div class="row"><button id="h-peek">${refresh.peek ? 'Hide the hiding place' : peekArm ? 'Tap again to show it' : 'Show me the hiding place'}</button>
+  <button class="primary" id="h-end" ${busy ? 'disabled' : ''}>${endArm ? 'Tap again to end for everyone' : 'End the game'}</button></div>
+  <p class="muted">Ending reveals the hiding place to everyone and ranks the teams. The game also ends by itself once every team has found it.</p>`;
+ } else h += `<div class="row"><button class="primary" id="h-new" ${busy ? 'disabled' : ''}>Set up the next game</button></div>`;
+ h += `<p class="muted">Every move, question and answer is also written to the Log tab of the Google Sheet.</p>`;
+ return h;
+}
+
+// ---------------- header, tabs, render
+function stats() {
+ if (!G) return;
+ $('who').textContent = HOST ? 'host' : TEAM != null ? myTeam().name : '';
+ const end = G.game.status === 'over' ? G.game.tEnd : G.now;
+ $('stats').innerHTML = S && S.phase !== 'setup' ? `<span><b>${S.asked}</b>questions</span><span><b>${S.spent}</b>coins</span><span><b>~${S.travelMin}</b>transit min</span><span><b>${score()}</b>score</span><span><b>${fmtTime((S.found ? S.foundAt : end) - S.t0)}</b>played</span>`
+  : HOST && G.game.status === 'play' ? `<span><b>${fmtTime(end - G.game.t0)}</b>played</span>` : '';
+ $('chips').innerHTML = G.game.status === 'setup' ? '' : G.teams.map(t => `<span class="chip${t.id === TEAM ? ' me' : ''}"><i style="background:${t.color}"></i>${esc(t.name)} · ${t.asked} q · ${t.spent} c${t.found ? ' · found' : ''}</span>`).join('');
+}
+function tabList() {
+ if (HOST) return [['setup', 'Setup'], ['live', 'Live'], ['move', 'Move']];
+ if (TEAM == null) return [['lobby', 'Teams']];
+ return [['ask', 'Ask'], ['log', 'Answers'], ['move', 'Move'], ['teams', 'Teams']];
+}
+let lastTab = null;
+function render() {
+ if (!D || !G) return;
+ const tl = tabList();
+ if (!tl.some(t => t[0] === tab)) tab = tl[0][0];
+ const keep = document.activeElement && document.activeElement.closest && document.activeElement.closest('#pane') ? document.activeElement.id || document.activeElement.dataset.tn || document.activeElement.dataset.price : null;
+ if (keep && ['search'].indexOf(keep) < 0 && tab === 'setup') { stats(); drawMarkers(); moveCard(); return }  // don't rebuild the form while the host is typing
+ const resetScroll = tab !== lastTab || (tab === 'log' && lastNew && lastNew !== render.seen); lastTab = tab; render.seen = lastNew;
+ $('tabs').innerHTML = tl.map(([k, label]) => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${label}${k === 'log' && S && S.log.length ? ' (' + S.log.length + ')' : ''}</button>`).join('');
+ const pane = $('pane'), st = pane.scrollTop;
+ const html = tab === 'lobby' ? paneLobby() : tab === 'setup' ? paneSetup() : tab === 'live' ? paneLive() : tab === 'move' ? paneMove() :
+  !S ? paneLobby() : tab === 'ask' ? paneAsk() : tab === 'log' ? paneLog() : paneTeams();
+ if (html !== lastHtml || resetScroll) { pane.innerHTML = html; lastHtml = html }  // unchanged: leave the page alone (keeps open sections and typing)
+ if (resetScroll) { pane.scrollTop = 0; if (innerWidth <= 900 && lastNew) $('side').scrollIntoView({block:'start'}) } else pane.scrollTop = st;
+ stats(); drawMarkers(); moveCard();
+ if (tab === 'move') { const s = $('search'); if (s && document.activeElement?.id !== 'search' && search) { s.focus(); s.setSelectionRange(s.value.length, s.value.length) } }
+}
+
+// ---------------- events
+function bind() {
+ $('tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; tab = b.dataset.tab; if (tab !== 'log') lastNew = null; render() });
+ $('pane').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.q) ask(b.dataset.q);
+  else if (b.dataset.team) { TEAM = +b.dataset.team; lsSet(LS_TEAM, TEAM); tab = 'ask'; lastRound = null; refresh() }
+  else if (b.dataset.pick) { pending = +b.dataset.pick; render(); centerOn(pending) }
+  else if (b.id === 'declare') declare();
+  else if (b.id === 'therm-read') readTherm();
+  else if (b.id === 'therm-x') cancelTherm();
+  else if (b.id === 'switch') { TEAM = null; lsSet(LS_TEAM, null); ME = S = null; tab = 'lobby'; refresh() }
+  else if (b.id === 'copylog' || b.id === 'showlog') {
+   const txt = gameLog();
+   $('logout').innerHTML = `<textarea id="logtxt" readonly aria-label="Game log"></textarea>`; $('logtxt').value = txt; $('logtxt').select();
+   if (b.id === 'copylog') (navigator.clipboard?.writeText(txt) ?? Promise.reject()).then(() => { b.textContent = 'Copied' }, () => { b.textContent = 'Select the text below and copy it' });
+  }
+  else if (b.id === 'h-save') { const names = draftTeams.map(n => n.trim()).filter(Boolean); act('hostSetup', {teams:names, settings:draftSet}).then(() => { draftTeams = draftSet = null; render() }) }
+  else if (b.id === 'h-start') hostStart(pending);
+  else if (b.id === 'h-rnd') hostStart(D.places[Math.floor(Math.random() * D.places.length)].loc);
+  else if (b.id === 'h-end') { if (endArm) { endArm = false; act('hostEnd') } else { endArm = true; render(); setTimeout(() => { endArm = false; render() }, 5000) } }
+  else if (b.id === 'h-peek') { if (refresh.peek) { refresh.peek = false; refresh() } else if (peekArm) { peekArm = false; refresh.peek = true; refresh() } else { peekArm = true; render(); setTimeout(() => { peekArm = false; render() }, 5000) } }
+  else if (b.id === 'h-new') { refresh.peek = false; tab = 'setup'; act('hostNew') }
+ });
+ $('pane').addEventListener('input', e => {
+  const el = e.target;
+  if (el.id === 'search') { search = el.value; render() }
+  else if (el.dataset.tn != null) draftTeams[+el.dataset.tn] = el.value;
+  else if (el.dataset.price) { draftSet.prices = draftSet.prices || {}; if (el.value === '') delete draftSet.prices[el.dataset.price]; else draftSet.prices[el.dataset.price] = +el.value }
+ });
+ $('pane').addEventListener('change', e => {
+  const el = e.target, s = draftSet; if (!s) return;
+  if (el.id === 's-min') s.minMin = +el.value; else if (el.id === 's-max') s.maxMin = +el.value; else if (el.id === 's-mpc') s.mpc = +el.value;
+  else if (el.id === 's-wrong') s.wrongCost = +el.value; else if (el.id === 's-shade') s.shade = el.checked; else if (el.id === 's-asked') s.asked = el.checked;
+  else return;
+  document.activeElement?.blur?.(); render();
+ });
+ $('pane').addEventListener('toggle', e => { if (e.target.id === 'prices') pricesOpen = e.target.open }, true);
+ $('pane').addEventListener('focusout', e => { if (e.target.dataset && (e.target.dataset.tn != null || e.target.dataset.price)) setTimeout(() => { if (!document.activeElement?.closest?.('#pane input')) render() }, 50) });
+ $('movecard').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.id === 'mc-go') moveTo(pending);
+  else if (b.id === 'mc-start') hostStart(pending);
+  else if (b.id === 'mc-x') { pending = null; render() }
+  else if (b.id === 'mc-rt') { RHL = RHL === pending ? null : pending; render() }
+ });
+ const w = $('mapwrap'); let drag = null, moved = false;
+ w.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' || tool) return; drag = {x:e.clientX, y:e.clientY, sl:w.scrollLeft, st:w.scrollTop}; moved = false });
+ addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 5) moved = true; w.scrollLeft = drag.sl - dx; w.scrollTop = drag.st - dy });
+ addEventListener('pointerup', () => { drag = null });
+ $('mapinner').addEventListener('click', e => {
+  if (moved) { moved = false; return }
+  if (tool || !D) return;
+  const [x, y] = toMap(e), i = nearestLoc(x, y);
+  if (S && S.phase === 'play' && i === S.loc) { pending = null; render(); return }
+  pending = i; render();
+ });
+ w.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = w.getBoundingClientRect(); setZoom(zoom * (e.deltaY < 0 ? 1.25 : 0.8), e.clientX - r.left, e.clientY - r.top) }, {passive:false});
+ $('zin').onclick = () => setZoom(zoom * 1.5);
+ $('zout').onclick = () => setZoom(zoom / 1.5);
+ $('zme').onclick = () => centerOn((S && S.loc) ?? pending ?? (G && G.game.start));
+ $('zhud').onclick = () => { hudOn = !hudOn; lsSet(LS_HUD, hudOn); hud() };
+ $('zdraw').onclick = () => { const on = !$('drawbar').classList.contains('show'); $('drawbar').classList.toggle('show', on); $('zdraw').setAttribute('aria-expanded', on); setTool(on ? 'line' : null) };
+ $('drawbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.col) { pen = b.dataset.col; drawBar(); return }
+  if (b.id === 'dt-line') setTool('line'); else if (b.id === 'dt-circle') setTool('circle'); else if (b.id === 'dt-pen') setTool('pen');
+  else if (b.id === 'dt-undo') { drawList().pop(); saveDraw(); renderDraw() }
+  else if (b.id === 'dt-clear') { if (clearArm) { drawList().length = 0; saveDraw(); renderDraw(); clearArm = false } else clearArm = true; drawBar() }
+  else if (b.id === 'dt-done') { $('drawbar').classList.remove('show'); $('zdraw').setAttribute('aria-expanded', false); setTool(null) }
+ });
+ const mi_ = $('mapinner');
+ mi_.addEventListener('pointerdown', e => { if (!tool) return; e.preventDefault(); mi_.setPointerCapture(e.pointerId); const p = toMap(e); cur = {t:tool, c:pen, a:p, b:p, pts:[p]}; renderDraw() });
+ mi_.addEventListener('pointermove', e => { if (!cur) return; const p = toMap(e); cur.b = p; if (cur.t === 'pen' && dd(p, cur.pts[cur.pts.length - 1]) > 15) cur.pts.push(p); renderDraw() });
+ const endDraw = () => { if (!cur) return; const it = cur; cur = null; if (it.t === 'pen' ? it.pts.length > 1 : dd(it.a, it.b) > 20) { if (it.t === 'pen') delete it.b; else delete it.pts; drawList().push(it); saveDraw() } renderDraw() };
+ mi_.addEventListener('pointerup', endDraw); mi_.addEventListener('pointercancel', () => { cur = null; renderDraw() });
+ $('zlyr').onclick = () => { const p = $('lyrpanel'), on = !p.classList.contains('show'); if (on) layerPanel(); p.classList.toggle('show', on); $('zlyr').setAttribute('aria-expanded', on) };
+ $('lyrpanel').addEventListener('change', e => { const k = e.target.dataset.ly; if (k) { LY[k] = e.target.checked; applyLayers() } });
+ $('lyrpanel').addEventListener('click', e => {
+  if (e.target.id === 'ly-all') { for (const l of visibleLayers()) LY[l[0]] = l[0] !== 'shade'; applyLayers(); layerPanel() }
+  else if (e.target.id === 'ly-min') { for (const l of LAYERS) LY[l[0]] = l[0] === 'places'; applyLayers(); layerPanel() }
+ });
+ new ResizeObserver(() => fit()).observe(w);
+ // keep in step with the other phones
+ setInterval(() => { if (document.visibilityState === 'visible') refresh() }, HOST ? 6000 : 8000);
+ document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh() });
+}
+
+async function boot() {
+ try {
+  const res = await fetch(AB + 'data.json');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const rd = res.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; $('loading').textContent = `Loading the data… ${Math.round(got / 1024)} KB`; }
+  D = JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+ } catch (e) { $('loading').textContent = 'Could not load the game data: ' + e.message + '. Check your connection and reload.'; return }
+ try {
+  $('loading').textContent = 'Loading travel times…';
+  const tj = await (await fetch(AB + 'times.json')).json();
+  const bin = atob(tj.min); TN = tj.n; TT = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) TT[i] = bin.charCodeAt(i);
+  if (TN !== D.locs.length) TT = null;
+ } catch (e) { TT = null }
+ $('loading').textContent = 'Joining the game…';
+ try { apply(await (HOST ? call('hostPoll', false) : call('poll', TEAM))) }
+ catch (e) { $('loading').textContent = 'Could not reach the game server: ' + (e && e.message || e) + '. Reload to try again.'; return }
+ $('mapimg').src = AB + 'map.jpg';
+ $('loading').remove();
+ bind(); buildLayers(); fit(); render();
+ if (S && S.loc != null) centerOn(S.loc);
+}
+boot();
+}
+</script>
+</body>
+</html>
